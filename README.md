@@ -2,6 +2,8 @@
 
 lany-agent-desktop 项目架构与技术方案学习笔记。
 
+> **在线阅读**：https://LanyXiaosheng.github.io/lany-agent-desktop-notes/
+
 > 来源：本机工作区 `halfbeak/notes/architecture/`（原为本地 git 忽略笔记，2026-12-20 实测）。
 > 路径若与仓库漂移，以仓库为准。
 
