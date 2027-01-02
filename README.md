@@ -1,181 +1,68 @@
 # lany-agent-desktop-notes
 
-lany-agent-desktop 项目架构与技术方案学习笔记 —— 业务理解、代码架构、架构图、逐块复刻指南。
+**Lany Agent（`lany-agent-desktop`）全链路架构与源码行级溯源精读笔记** —— 15 篇系统化深度学习文档、350+ 处真实 `文件:行号` 源码溯源、协议字节布局、架构与时序图、15 条反常识工程权衡、8 大二次开发改造配方与可折叠自检题。
 
-> **在线阅读**：<https://LanyXiaosheng.github.io/lany-agent-desktop-notes/>
-> **源码仓库**：<https://github.com/LanyXiaosheng/lany-agent-desktop-notes>
->
-> 来源：本机工作区 `halfbeak/notes/architecture/`（原为本地 git 忽略笔记，2026-12-20 实测）。
-> 路径与数字若与仓库漂移，以仓库实测为准。
+> **在线文档站（MkDocs Material）**：<https://LanyXiaosheng.github.io/lany-agent-desktop-notes/>
+> **笔记仓库**：<https://github.com/LanyXiaosheng/lany-agent-desktop-notes>
+> **目标源码仓库**：<https://github.com/LanyXiaosheng/lany-agent-desktop>
 
 ---
 
-## 这是什么项目（先建立直觉）
+## 一句话理解 Lany Agent
 
-**一句话**：Lany Agent 是一个「多智能体桌面工作台」——它不生产模型，而是把 Claude Code、Codex、Gemini CLI、Cursor CLI 这些你已经付费的 AI 编程 Agent，装进一个个互相隔离的 Git Worktree 里并行跑，并用一套统一界面（桌面 / CLI / 手机 / 远程主机）去驾驶、审阅、扩展和自动化。
+**Lany Agent 不是模型厂商，也不是传统 IDE，而是一套「单核多宿主、多端统一协议」的多智能体并行编排操作系统。**
 
-**类比**：模型是**发动机**，Lany 是**车架 + 变速箱 + 仪表盘 + 车库**。
-发动机再强，一次也只能装一台车；Lany 解决的是「同时开十台车、还不撞车、还能在手机上看到每台车的仪表」的问题。
-
-**它不是什么**：
-
-- **不是模型**：跑的是你已有的 Claude / Codex / OpenCode 等订阅，Lany 不卖 token。
-- **不是 Git 的替代品**：每个 worktree 就是真的 `git worktree`，随时可以 `cd` 进去用原生 git。
-- **不是托管 VPS**：默认跑在自己电脑；远程算力用你自己的 SSH 主机、自建 Lany Server 或你自己的云账号。
-
-**五个产品支柱**：工作区隔离（一任务一 worktree）· 多 Agent 驾驶（统一 UI / 状态 / 原生 Chat）· 多端（桌面 / CLI / 手机 / 远程）· 可扩展（插件 / Skill / MCP / 主题 / 面板）· 可自动化（Bot / 定时与事件自动化 / Slack·GitHub·Linear 连接器）。
+它围绕 4 个硬工程问题构建：
+1. **并发隔离**：一任务一 Git Worktree + APFS `clonefile` / Linux `FICLONE` 零拷贝 CoW 克隆（8 线程修补 Git Index）+ Folder Workspace + 5 类 ExecutionHost 抽象。
+2. **进程容错与跨升级保活**：Electron Main / Backend Utility Process / Node Terminal Daemon (`PROTOCOL_VERSION=74`) / Rust `lany-terminal-host` (`pty-bridge-v1`) 四层解耦 + Live Handover 零断连热升级。
+3. **单核多端统一协议**：Electron-free 的 `LanyRuntimeService` 经同一个 `activateBackendRuntime()` 驱动桌面与无头 `lany serve`（`lanyd`），向桌面、CLI、Web 与 Mobile Companion（E2EE v2 + Cloud Relay）暴露统一 Zod 强契约 RPC 总线。
+4. **超大规模治理护城河**：32 槽分块写时复制 Store（`ChunkedSnapshotTable`）+ 24 个跨平台原生模块 + 50+ 只降不升 Ratchet 棘轮与 Oxlint/ast-grep 静态门禁。
 
 ---
 
-## 架构图（配套图片）
+## 架构图（2x PNG + SVG 矢量）
 
-两张图均提供 **2x PNG（3360 宽，可直接放大看）+ SVG 矢量版**，源文件在 [`notes/architecture/assets/`](notes/architecture/assets/)。
+源文件位于 [`notes/mastery/assets/`](notes/mastery/assets/)。
 
 ### 图 1 · 代码目录结构架构图
 
-[![Lany Agent 代码目录结构架构图](notes/architecture/assets/lany-code-architecture.png)](notes/architecture/assets/lany-code-architecture.svg)
-
-> 矢量版：[`lany-code-architecture.svg`](notes/architecture/assets/lany-code-architecture.svg) · PNG 943 KB（3360×2540）
-
-**怎么读这张图**：
-
-- **嵌套关系 = 目录层级**：最外层 `halfbeak/`（仓库根）→ `src/` 与 `cloud/`、`mobile/`、`native/`、`config/`、`docs/`、`tests/`、`skills/`、`.github/workflows/` 并列 → 再展开到各自子目录。
-- **一个矩形 = 一个真实目录/容器**；标题是目录名（等宽粗体），副行是关键入口文件，列表行是它下面的真实子目录/文件。`src/main/` 有 173 个顶层目录，所以拆成 ①–⑨ 九格聚类，格内仍全部是真实目录名。
-- **颜色 = 类别**：紫=宿主/核心、蓝=客户端、青=共享契约、黄=终端/原生、玫红=云端、灰=治理/基座。
-- **逐块复刻**：图里每个目录块都有对应的复刻指南，见下方「拆解复刻指南」一节。
+[![Lany Agent 代码目录结构架构图](notes/mastery/assets/lany-code-architecture.png)](notes/mastery/assets/lany-code-architecture.svg)
 
 ### 图 2 · 运行时拓扑与协议（进程 / 部署级）
 
-[![Lany Agent 运行时拓扑与协议](notes/architecture/assets/lany-runtime-topology.png)](notes/architecture/assets/lany-runtime-topology.svg)
-
-> 矢量版：[`lany-runtime-topology.svg`](notes/architecture/assets/lany-runtime-topology.svg) · PNG 581 KB（3360×2060）
-
-**读图要点**：
-
-1. **Electron 桌面不是一个进程**：Renderer（沙箱）→ Preload（白名单桥）→ Main（窗口/系统集成）→ Backend Utility Process（运行时核心）→ Terminal Daemon（终端会话）→ `lany-terminal-host`（Rust，真正持有 OS PTY）→ Agent CLI。Worker Threads 由 Backend 派发，避免阻塞主循环。
-2. **同一个运行时核心有两个宿主**：桌面里的 `backend/backend-entry.ts` 和 headless 的 `src/main/lanyd/main.ts`（`lany serve`）都走同一套 `activateBackendRuntime`。
-3. **云的箭头就是协议边界**：
-   - 桌面 ↔ 手机：双方各自向 relay 开出站 WebSocket，relay 拼接帧（`cloud/packages/relay-contract`）。
-   - 桌面 ↔ 推送：`cloud/apps/push` 用 X25519 挑战换 24 小时会话，再走 APNs / FCM（`cloud/README.md`）。
-   - 连接器事件：Slack / GitHub / Linear → `cloud/apps/connector-wake`（`connector-contract`）。
-   - 边缘路由：`cloud/apps/relay-edge`（Cloudflare Worker）与 `relay`（director/cell，`LANY_RELAY_ROLE`）。
-4. **本地优先**：整块 Cloud 是可选连接件；没有云，桌面 / CLI / `lany serve` 仍然完整工作。
+[![Lany Agent 运行时拓扑与协议](notes/mastery/assets/lany-runtime-topology.png)](notes/mastery/assets/lany-runtime-topology.svg)
 
 ---
 
-## 文档地图
+## 15 篇源码溯源精读地图
 
-| 文档 | 内容 | 适合谁 | 在线版 |
+| 阶段 | 文档 | 核心吃透内容 | 在线阅读 |
 |---|---|---|---|
-| [`notes/architecture/rebuild/00-plain-language.md`](notes/architecture/rebuild/00-plain-language.md) | 大白话版：不用代码术语讲清它由哪些部分组成、为什么这么分 | 第一次接触的人 | [打开](https://LanyXiaosheng.github.io/lany-agent-desktop-notes/rebuild/00-plain-language/) |
-| [`notes/architecture/lany-project-architecture.md`](notes/architecture/lany-project-architecture.md) | 业务理解 + 对象模型 + 六层架构 + 13 条设计决策 + 两条真实请求的旅程 | 想懂「为什么这样设计」 | [打开](https://LanyXiaosheng.github.io/lany-agent-desktop-notes/lany-project-architecture/) |
-| [`notes/architecture/lany-code-architecture.md`](notes/architecture/lany-code-architecture.md) | 4+1 架构视图 + 目录职责矩阵 + CI 强制依赖规则 + 关键接缝 + 构建入口→产物 + Mermaid 时序图 + 改动落点 | 要改代码 / 做架构设计 | [打开](https://LanyXiaosheng.github.io/lany-agent-desktop-notes/lany-code-architecture/) |
-| [`notes/architecture/rebuild/README.md`](notes/architecture/rebuild/README.md) | 拆解复刻指南索引：6 个阶段 21 篇，每篇对应图 1 的一个目录块 | 想照着搭一遍 | [打开](https://LanyXiaosheng.github.io/lany-agent-desktop-notes/rebuild/) |
-| [`notes/architecture/assets/`](notes/architecture/assets/) | 架构图源文件（SVG + 2x PNG）：目录结构图、运行时拓扑图 | 看图 | [首页](https://LanyXiaosheng.github.io/lany-agent-desktop-notes/) |
-
-### 建议阅读顺序
-
-1. [**00 · 大白话版**](notes/architecture/rebuild/00-plain-language.md) — 普通人也能看懂，先知道每块是干嘛的
-2. [**项目架构解读**](notes/architecture/lany-project-architecture.md) — 解决什么问题、为什么这样设计
-3. [**代码级架构图与目录地图**](notes/architecture/lany-code-architecture.md) — 代码怎么组织、依赖规则、改东西落在哪
-4. [**拆解复刻指南**](notes/architecture/rebuild/README.md) — 按 6 个阶段 21 篇逐块复刻
-
-> 更具体地：先看《项目架构解读》第 0、1 节建立直觉 → 第 2 节对象模型 → 第 3 节分层 → 第 4 节「为什么」→ 第 5 节用两条真实请求把各层串起来；再看《代码级架构图》的图 1 / 图 2 / 职责矩阵 / 依赖规则。
-
----
-
-## 拆解复刻指南（6 个阶段，21 篇）
-
-入口：[`notes/architecture/rebuild/README.md`](notes/architecture/rebuild/README.md)。按路线表顺序读（不是按编号大小），每篇对应图 1 的一个目录块，照着「复刻步骤」一步步搭，跑通「验收」再进下一篇。
-
-| 阶段 | 篇 | 目录块（图 1） | 做完能跑什么 |
-|---|---|---|---|
-| 0 地基 | [01 workspace-build](notes/architecture/rebuild/01-workspace-build.md) | `halfbeak/` 根 · `electron.vite.config.ts` · `config/build-plugins/` | 编译出 `out/main` + `out/preload` + `out/renderer` + `out/cli` 空壳 |
-| 0 地基 | [16 governance-ci](notes/architecture/rebuild/16-governance-ci.md) | `config/` · `.github/workflows/` · `tests/` | 边界检查 / 棘轮 / `check:changed` 能跑（先立规则再写代码） |
-| 1 契约 | [02 shared-contracts](notes/architecture/rebuild/02-shared-contracts.md) | `src/shared/` | RPC 参数契约 + 远程协议 + 能力协商 + 插件 manifest |
-| 2 核心 | [03 runtime-core](notes/architecture/rebuild/03-runtime-core.md) | ② `src/main/runtime/` | `LanyRuntimeService` + dispatcher + `LanyRuntimeRpcServer` |
-| 2 核心 | [09 state-storage](notes/architecture/rebuild/09-state-storage.md) | ⑤ `persistence/` `sqlite/` `lany-profiles/` `credentials/` | 原子快照 / SQLite / profile 隔离 / 钥匙串 |
-| 2 核心 | [10 workspaces-integrations](notes/architecture/rebuild/10-workspaces-integrations.md) | ⑥ `workspaces/` `git/` `github/` `jira/` `linear/` `bots/` `automations/` | worktree 生命周期 + 外部集成 |
-| 2 核心 | [11 tools-extensions-platform](notes/architecture/rebuild/11-tools-extensions-platform.md) | ⑦ `browser/` `computer/` `ai-vault/` · ⑧ `plugins/` `mcp-servers/` `skills/` · ⑨ `network/` `observability/` … | 工具面 + 插件宿主 + 平台能力 |
-| 2 核心 | [19 skills](notes/architecture/rebuild/19-skills.md) | `skills/` · `src/cli/skills/{guides,stubs}/` | 内置 Agent Skill 包 + 生成管线（指南 / stub 投影 / 清单） |
-| 2 核心 | [20 example-plugins](notes/architecture/rebuild/20-example-plugins.md) | `examples/plugins/` | 6 个示例插件 + hostile-panel 安全夹具 |
-| 3 宿主 | [17 native-packages](notes/architecture/rebuild/17-native-packages.md) | `native/*` · `src/packages/process-host/` | 原生模块 + `@lany/process-host`（先装 Rust 工具链） |
-| 3 宿主 | [08 terminal-plane](notes/architecture/rebuild/08-terminal-plane.md) | ④ `daemon/` `pty/` `worker-threads/` + `native/lany-terminal-host/` | 终端会话 + Rust PTY 托管 + live handover |
-| 3 宿主 | [07 agent-adapters](notes/architecture/rebuild/07-agent-adapters.md) | ③ `agent-launch/` `agent-hooks/` `native-chat/` `claude/` `codex/` … | 能拉起一个 Agent CLI 并回传状态 |
-| 3 宿主 | [04 runtime-hosts](notes/architecture/rebuild/04-runtime-hosts.md) | ① `backend/` `backend-desktop/` `lanyd/` `server/` | 桌面 backend 与 `lany serve` 共用核心 |
-| 4 客户端 | [05 electron-shell](notes/architecture/rebuild/05-electron-shell.md) | ① `src/main/index.ts` `startup/` `window/` `ipc/` + `src/preload/` | Electron 窗口 + IPC 桥（`window.api`） |
-| 4 客户端 | [06 renderer-ui](notes/architecture/rebuild/06-renderer-ui.md) | `src/renderer/` | React UI + store + RPC 客户端 |
-| 4 客户端 | [12 cli](notes/architecture/rebuild/12-cli.md) | `src/cli/` | `lany` 命令行（本地 socket / 远程 RPC） |
-| 4 客户端 | [13 cloud](notes/architecture/rebuild/13-cloud.md) | `cloud/` | relay / relay-edge / push / connector-wake |
-| 4 客户端 | [14 mobile](notes/architecture/rebuild/14-mobile.md) | `mobile/` | Expo 伴侣 App（配对 / relay / 推送） |
-| 4 客户端 | [21 resources-casks-root](notes/architecture/rebuild/21-resources-casks-root.md) | `resources/` · `Casks/` · 根文件（`README` `AGENTS` `LICENSE` `lany.yaml` `components.json` `opencode.json`） | 打包资源 + Homebrew cask + 根配置 |
-| 5 治理 | [15 docs-site](notes/architecture/rebuild/15-docs-site.md) | `docs/site/` · `docs/reference/` · `docs/schemas/` | 文档站 + 生成物 |
-| 5 治理 | [18 docs-remaining](notes/architecture/rebuild/18-docs-remaining.md) | `docs/styleguide/` · `connectors/` · `readme/` · `assets/` · `bug-reproductions/` · `relay-region-correction/` · `telemetry/` · `development.md` | README 多语言 + 开发/连接器/历史文档 + 读链检查 |
-
-> 阶段 0–2 = 单进程内跑通的运行时核心（契约 → 核心 → 状态 / 工作区 / 工具面 / Skill / 示例插件）；阶段 3 按依赖顺序补原生包 → 终端平面 → Agent 适配，再把它拆成独立宿主进程（backend / lanyd）；阶段 4 接客户端并产出打包资源 / Cask / 根配置；阶段 5 补文档站与文档周边。
-
-**每篇统一模板**：这一块解决什么 → 目录与关键文件 → 复刻步骤 → 验收 → 约束 / 坑 → 源码索引。
+| **总览** | [00 · 全景架构总图与精读路线](notes/mastery/00-master-map.md) | 领域对象模型、全局进程拓扑、精读路线与排错第一落点 | [打开](https://LanyXiaosheng.github.io/lany-agent-desktop-notes/00-master-map/) |
+| **一、骨架与协议** | [01 · 进程拓扑、启动编排与双宿主同核](notes/mastery/01-process-topology-and-dual-host.md) | 5 渲染入口、42+ 构建入口、`LANY_DESKTOP_CORE_OWNER`、Backend Supervisor、`activateBackendRuntime`、惰性 IPC | [打开](https://LanyXiaosheng.github.io/lany-agent-desktop-notes/01-process-topology-and-dual-host/) |
+| | [02 · 统一运行时核心与 RPC 协议总线](notes/mastery/02-runtime-core-and-rpc-bus.md) | `LanyRuntimeService`、Zod + `esbuild` 契约生成、864 方法惰性分发、`LanydFeatureReadiness`、Mobile 白名单与 `worktree.create` 全链路 | [打开](https://LanyXiaosheng.github.io/lany-agent-desktop-notes/02-runtime-core-and-rpc-bus/) |
+| | [03 · 终端平面、Daemon 接管与 Rust PTY 宿主](notes/mastery/03-terminal-plane-daemon-and-rust-pty.md) | `@xterm/xterm` WebGL → Node Daemon (`binary-v1`) → Rust `lany-terminal-host` (`pty-bridge-v1`)、Live Handover、musl 死锁真相与 Parking 所有权 | [打开](https://LanyXiaosheng.github.io/lany-agent-desktop-notes/03-terminal-plane-daemon-and-rust-pty/) |
+| **二、AI 与隔离** | [04 · Agent 适配层、启动器、Hooks 与 Native Chat](notes/mastery/04-agent-adapters-hooks-and-native-chat.md) | Structured/PTY 决策、ACP/JSONL-RPC、Claude/Codex/OpenCode/Gemini 对比、11 态状态机、Journal v4 / Lease / 60ms Delta Coalescer / CAS 审批 | [打开](https://LanyXiaosheng.github.io/lany-agent-desktop-notes/04-agent-adapters-hooks-and-native-chat/) |
+| | [05 · 工作区隔离、CoW 克隆、Git 与远端执行主机](notes/mastery/05-workspaces-git-and-remote-hosts.md) | 预热 Checkout 池、原生 C CoW 克隆 + 8 线程 Index 修补、Folder Workspace、崩溃安全回收站、`lany.yaml` Hooks 与 5 类 Host | [打开](https://LanyXiaosheng.github.io/lany-agent-desktop-notes/05-workspaces-git-and-remote-hosts/) |
+| | [06 · 常驻 Bots、持久化记忆、Automations 与连接器](notes/mastery/06-bots-memory-automations-and-connectors.md) | Resident Bot、`SOUL.md` & `MEMORY.md`（200 行 + CAS + 256 墓碑）、Bot Group、Cron/事件与 `NO_REPLY`、云与本地 IM 连接器 | [打开](https://LanyXiaosheng.github.io/lany-agent-desktop-notes/06-bots-memory-automations-and-connectors/) |
+| **三、安全与扩展** | [07 · 持久化引擎、SQLite Worker、多 Profile 与安全凭证](notes/mastery/07-persistence-sqlite-profiles-and-security.md) | `AtomicSnapshotWriter`、SQLite WAL/FULL/v3/隔离恢复、Worker 与 WSL 9P 隔离、`0x40000000` 字节锁、Multi-Profile 与三端密钥桥 | [打开](https://LanyXiaosheng.github.io/lany-agent-desktop-notes/07-persistence-sqlite-profiles-and-security/) |
+| | [08 · 渲染层状态机、多窗口、Skydive 与 v8 主题系统](notes/mastery/08-renderer-state-and-v8-design-system.md) | `ChunkedSnapshotTable` 32 槽分块 Store、`subscribeRecordEntry`、Skydive 防截屏双窗与物理点击审批、v8 五层 Token + 4 套光学表面 + 像素萌宠 | [打开](https://LanyXiaosheng.github.io/lany-agent-desktop-notes/08-renderer-state-and-v8-design-system/) |
+| | [09 · 扩展平台：Plugins、Skills、MCP 与工具面](notes/mastery/09-extensibility-plugins-skills-mcp-and-tools.md) | 插件 Worker + `hostile-panel` 攻击夹具、11 个内置 Skill Thin Stub + SHA-256 防覆盖、MCP 治理、CDP Browser、Computer-Use 与 4×4MiB 并行 STT | [打开](https://LanyXiaosheng.github.io/lany-agent-desktop-notes/09-extensibility-plugins-skills-mcp-and-tools/) |
+| **四、生态与治理** | [10 · CLI、Cloud 中继拓扑与 Mobile Companion 全链路](notes/mastery/10-cli-cloud-relay-and-mobile-companion.md) | `lany` CLI 与 `RuntimeSourceFence`、Cloud 六大服务（CF DO / Push / Wake）、Mobile 并发竞速配对、E2EE v2、60s 迟滞防抖与 Mobile-Web Bundle | [打开](https://LanyXiaosheng.github.io/lany-agent-desktop-notes/10-cli-cloud-relay-and-mobile-companion/) |
+| | [11 · 原生模块全景与工程治理棘轮体系](notes/mastery/11-native-modules-and-governance-ratchets.md) | 24 个 `native/*` 模块与跨 Worktree 安全编译、50+ Ratchet 棘轮、Oxlint `@shadcn/lint` + 15 条 ast-grep 规则、Bun AOT 与 CI 发版 | [打开](https://LanyXiaosheng.github.io/lany-agent-desktop-notes/11-native-modules-and-governance-ratchets/) |
+| **五、贯通与速查** | [12 · 端到端核心链路实战追踪手册](notes/mastery/12-end-to-end-trace-playbook.md) | 5 条高频业务场景的逐进程、逐文件单步穿透手册 | [打开](https://LanyXiaosheng.github.io/lany-agent-desktop-notes/12-end-to-end-trace-playbook/) |
+| | [13 · 15 条反常识架构决策与工程权衡](notes/mastery/13-design-decisions-and-tradeoffs.md) | 直觉做法 vs Lany 真实方案 vs 源码实证与代价边界 | [打开](https://LanyXiaosheng.github.io/lany-agent-desktop-notes/13-design-decisions-and-tradeoffs/) |
+| | [14 · 核心符号辞典、二次开发配方与排错速查](notes/mastery/14-glossary-and-dev-recipes.md) | 30+ 核心类/常量辞典 + 8 大改造配方 + 10 项高频故障/CI 排错表 | [打开](https://LanyXiaosheng.github.io/lany-agent-desktop-notes/14-glossary-and-dev-recipes/) |
 
 ---
 
-## 核心设计决策（速览）
+## 本地预览与自动发布
 
-完整论证见《[项目架构解读](notes/architecture/lany-project-architecture.md)》第 4 节，共 13 条：
+每次 push 到 `master`，[`.github/workflows/pages.yml`](.github/workflows/pages.yml) 会自动执行 `mkdocs build --strict` 并发布到 GitHub Pages。
 
-1. **一任务一 Worktree**，而不是在一个 checkout 里开分支
-2. **Runtime 与 UI 彻底分离**（同一核心，两种宿主：桌面 backend / headless `lany serve`）
-3. **不内嵌模型，只适配外部 CLI Agent**
-4. **Local-first + BYO 算力与账号**
-5. **进程隔离**：Main / Backend / Daemon / Rust PTY / Worker 各司其职
-6. **一套 RPC + 能力协商**，而不是每个客户端一套 API
-7. **共享契约 + 代码生成**，防止「文档 / 类型 / 实现」三头漂移
-8. **嵌套 workspace / 独立 lockfile**（`mobile/`、`cloud/`、`docs/site/` 各自独立）
-9. **插件能力阶梯**：data < declarative < sandboxed-ui < trusted-worker
-10. **数据**：SQLite + 原子快照 + Profile 隔离 + 系统钥匙串
-11. **治理靠 Ratchet（棘轮）**，而不是一次性大扫除
-12. **公开发行与私有部署分离**（MIT 代码 + 私有云部署仓库）
-13. **安全边界被显式建模**
-
----
-
-## 仓库结构
-
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install mkdocs-material
+mkdocs serve            # http://127.0.0.1:8000
+mkdocs build --strict
 ```
-lany-agent-desktop-notes/
-├── README.md                        # 本文件（总入口）
-├── mkdocs.yml                       # MkDocs Material 站点配置（导航 / 主题 / Mermaid）
-├── .github/workflows/pages.yml      # push master → 自动构建并发布 GitHub Pages
-└── notes/architecture/
-    ├── index.md                     # 文档站首页
-    ├── lany-project-architecture.md # 业务理解 + 六层解读 + 13 条设计决策（通俗版）
-    ├── lany-code-architecture.md    # 代码级架构图 + 职责矩阵 + 依赖规则 + 改动落点（架构师版）
-    ├── assets/                      # 架构图源文件（SVG + 2x PNG）
-    │   ├── lany-code-architecture.svg / .png
-    │   └── lany-runtime-topology.svg / .png
-    └── rebuild/                     # 拆解复刻指南：README + 00 白话版 + 01–21
-```
-
----
-
-## 在线文档站怎么来的
-
-- 工具：**MkDocs + Material for MkDocs**（中文界面、浅/深色切换、全文搜索、侧边导航；Mermaid 图直接渲染）。
-- 构建：`.github/workflows/pages.yml` 在每次 push 到 `master` 时运行 `mkdocs build --strict` 并发布到 GitHub Pages（Pages 来源：GitHub Actions）。
-- 本地预览：
-
-  ```bash
-  python3 -m venv .venv && source .venv/bin/activate
-  pip install mkdocs-material
-  mkdocs serve        # 打开 http://127.0.0.1:8000
-  mkdocs build --strict
-  ```
-
-- 新增/改名笔记时，记得同步更新 `mkdocs.yml` 的 `nav`。
-
----
-
-## 事实口径
-
-- 笔记基于 2026-12-20 对 `halfbeak` 工作区（分支 `LanyXiaosheng/commit-changes`）的实测：`ls` / `find` / 读代码 / 读脚本。
-- 标「（推断）」的是根据代码和文档反推的设计意图，不是文件里的原话；《项目架构解读》第 9 节单列了「确认 / 推断 / 未验证」。
-- 文件计数口径为 `find` 实测、排除 `node_modules`；计数会随仓库漂移，以实测为准。

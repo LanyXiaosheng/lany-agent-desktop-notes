@@ -1,11 +1,11 @@
-site_name: Lany Agent 架构学习笔记
-site_description: lany-agent-desktop 项目架构与技术方案学习笔记
+site_name: Lany Agent 源码溯源精读笔记
+site_description: lany-agent-desktop 全链路架构与源码行级溯源深度学习笔记（15 篇系统精读 + 350+ 路径行号实证）
 site_url: https://LanyXiaosheng.github.io/lany-agent-desktop-notes/
 repo_url: https://github.com/LanyXiaosheng/lany-agent-desktop-notes
 repo_name: LanyXiaosheng/lany-agent-desktop-notes
-edit_uri: edit/master/notes/architecture/
+edit_uri: edit/master/notes/mastery/
 
-docs_dir: notes/architecture
+docs_dir: notes/mastery
 site_dir: site
 
 theme:
@@ -16,17 +16,22 @@ theme:
     - navigation.expand
     - navigation.top
     - navigation.indexes
+    - search.suggest
     - search.highlight
     - content.code.copy
     - toc.follow
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default
+      primary: indigo
+      accent: blue
       toggle:
         icon: material/weather-night
         name: 切换到深色
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
+      primary: indigo
+      accent: blue
       toggle:
         icon: material/weather-sunny
         name: 切换到浅色
@@ -52,30 +57,23 @@ markdown_extensions:
 
 nav:
   - 首页: index.md
-  - 架构总览:
-      - 项目架构解读（业务 / 为什么）: lany-project-architecture.md
-      - 代码级架构图与目录地图: lany-code-architecture.md
-  - 拆解复刻指南:
-      - 指南索引: rebuild/README.md
-      - 00 · 大白话版: rebuild/00-plain-language.md
-      - 01 · 仓库骨架与构建: rebuild/01-workspace-build.md
-      - 02 · 共享契约层: rebuild/02-shared-contracts.md
-      - 03 · 运行时核心: rebuild/03-runtime-core.md
-      - 04 · 运行时宿主: rebuild/04-runtime-hosts.md
-      - 05 · Electron 宿主壳与 Preload: rebuild/05-electron-shell.md
-      - 06 · 桌面 UI: rebuild/06-renderer-ui.md
-      - 07 · Agent 适配层: rebuild/07-agent-adapters.md
-      - 08 · 终端平面: rebuild/08-terminal-plane.md
-      - 09 · 状态与存储: rebuild/09-state-storage.md
-      - 10 · 工作区与外部集成: rebuild/10-workspaces-integrations.md
-      - 11 · 工具面 / 扩展 / 平台能力: rebuild/11-tools-extensions-platform.md
-      - 12 · 命令行: rebuild/12-cli.md
-      - 13 · 云平面: rebuild/13-cloud.md
-      - 14 · 手机端: rebuild/14-mobile.md
-      - 15 · 文档站与参考文档: rebuild/15-docs-site.md
-      - 16 · 工程治理与 CI: rebuild/16-governance-ci.md
-      - 17 · 原生模块与共享包: rebuild/17-native-packages.md
-      - 18 · 文档周边目录: rebuild/18-docs-remaining.md
-      - 19 · Agent Skills: rebuild/19-skills.md
-      - 20 · 示例插件: rebuild/20-example-plugins.md
-      - 21 · 打包资源、Homebrew Cask 与根配置: rebuild/21-resources-casks-root.md
+  - 00 · 全景架构总图与精读路线: 00-master-map.md
+  - 一、骨架、进程与协议中枢:
+      - 01 · 进程拓扑、启动编排与双宿主同核: 01-process-topology-and-dual-host.md
+      - 02 · 统一运行时核心与 RPC 协议总线: 02-runtime-core-and-rpc-bus.md
+      - 03 · 终端平面、Daemon 接管与 Rust PTY 宿主: 03-terminal-plane-daemon-and-rust-pty.md
+  - 二、AI 引擎、隔离工作区与常驻自动化:
+      - 04 · Agent 适配层、启动器、Hooks 与 Native Chat: 04-agent-adapters-hooks-and-native-chat.md
+      - 05 · 工作区隔离、CoW 克隆、Git 与远端执行主机: 05-workspaces-git-and-remote-hosts.md
+      - 06 · 常驻 Bots、持久化记忆、Automations 与连接器: 06-bots-memory-automations-and-connectors.md
+  - 三、数据安全、前端性能与扩展平台:
+      - 07 · 持久化引擎、SQLite Worker、多 Profile 与安全凭证: 07-persistence-sqlite-profiles-and-security.md
+      - 08 · 渲染层状态机、多窗口、Skydive 与 v8 主题系统: 08-renderer-state-and-v8-design-system.md
+      - 09 · 扩展平台：Plugins、Skills、MCP 与工具面: 09-extensibility-plugins-skills-mcp-and-tools.md
+  - 四、全生态闭环与工程治理:
+      - 10 · CLI、Cloud 中继拓扑与 Mobile Companion 全链路: 10-cli-cloud-relay-and-mobile-companion.md
+      - 11 · 原生模块全景与工程治理棘轮体系: 11-native-modules-and-governance-ratchets.md
+  - 五、实战贯通与速查手册:
+      - 12 · 端到端核心链路实战追踪手册: 12-end-to-end-trace-playbook.md
+      - 13 · 15 条反常识架构决策与工程权衡: 13-design-decisions-and-tradeoffs.md
+      - 14 · 核心符号辞典、二次开发配方与排错速查: 14-glossary-and-dev-recipes.md
