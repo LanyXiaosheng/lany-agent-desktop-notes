@@ -3,10 +3,11 @@
 > **吃透整套 `lany-agent-desktop`，而不是停留在目录与表面。**
 > 本站全部 **15 篇系统精读文档** 均基于实读源码重写（基线 `halfbeak` / `feature-theme` `300e85bf740`），包含 **350+ 处精确到 `路径:行号` 与真实符号的溯源证据**、线协议字节布局、架构与时序图、15 条反常识架构权衡、8 大二次开发改造配方，以及每章自带可折叠答案的自检题。
 
-!!! info "在线阅读与源码仓库"
-    - **在线文档站**：<https://LanyXiaosheng.github.io/lany-agent-desktop-notes/>
-    - **笔记仓库**：[LanyXiaosheng/lany-agent-desktop-notes](https://github.com/LanyXiaosheng/lany-agent-desktop-notes)
-    - **目标项目源码**：[LanyXiaosheng/lany-agent-desktop](https://github.com/LanyXiaosheng/lany-agent-desktop)
+!!! info "在线阅读、源码仓库与姊妹知识库"
+    - **在线文档站（本站 · 桌面端产品实战 15 章）**：<https://LanyXiaosheng.github.io/lany-agent-desktop-notes/>
+    - **笔记仓库**：[LanyXiaosheng/lany-agent-desktop-notes](https://github.com/LanyXiaosheng/lany-agent-desktop-notes) · **目标项目源码**：[LanyXiaosheng/lany-agent-desktop](https://github.com/LanyXiaosheng/lany-agent-desktop)
+    - **姊妹站 · Agent Harness 原理精读（11 章）**：<https://LanyXiaosheng.github.io/lany-harness-notes/> · [GitHub](https://github.com/LanyXiaosheng/lany-harness-notes)
+    - **姊妹站 · LLM / Model 底层精读（10 章）**：<https://LanyXiaosheng.github.io/lany-model-notes/> · [GitHub](https://github.com/LanyXiaosheng/lany-model-notes)
 
 ---
 
